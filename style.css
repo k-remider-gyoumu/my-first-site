@@ -1,0 +1,39 @@
+:root {
+  --accent: #1f6f5c;
+}
+
+body {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 48px 20px;
+  color: #222;
+  background: #fff;
+  font-family: "Yu Gothic UI", "Hiragino Sans", sans-serif;
+  line-height: 1.8;
+}
+
+header {
+  padding-bottom: 24px;
+  border-bottom: 4px solid var(--accent);
+}
+
+h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+h2 {
+  margin: 32px 0 8px;
+  color: var(--accent);
+  font-size: 1.25rem;
+}
+
+.tagline {
+  margin: 8px 0 0;
+}
+
+footer {
+  margin-top: 48px;
+  color: #666;
+  font-size: 0.875rem;
+}
