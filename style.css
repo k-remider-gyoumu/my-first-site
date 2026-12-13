@@ -1,13 +1,13 @@
 :root {
-  --accent: #b4235a;
+  --accent: #083bb3;
 }
 
 body {
   max-width: 640px;
   margin: 0 auto;
   padding: 48px 20px;
-  color: #11ccad;
-  background: #fff;
+  color: #d70dc0;
+  background: #4cc4b6;
   font-family: "Yu Gothic UI", "Hiragino Sans", sans-serif;
   line-height: 1.8;
 }
