@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-title" content="Gitクイズ">
+  <title>Gitクイズ</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --text: #1c2430;
+      --sub: #566173;
+      --line: #cfd6e0;
+      --accent: #2b5a9e;
+      --on-accent: #ffffff;
+      --ok: #1c7a45;
+      --ok-bg: #e4f4ea;
+      --ng: #b3372f;
+      --ng-bg: #fbe9e7;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #12161d;
+        --card: #1c222c;
+        --text: #e8ecf2;
+        --sub: #a3aebf;
+        --line: #3a4454;
+        --accent: #8db4ee;
+        --on-accent: #10192a;
+        --ok: #7fd3a0;
+        --ok-bg: #17301f;
+        --ng: #f2a099;
+        --ng-bg: #3a1f1d;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background: var(--bg);
+      font-family: system-ui, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+      font-size: 1rem;
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+    }
+
+    #app {
+      max-width: 560px;
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0 auto;
+      padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(104px + env(safe-area-inset-bottom, 0px));
+    }
+
+    h1, h2, p { margin: 0; }
+    h1 { font-size: 1.75rem; line-height: 1.3; }
+    h2 { font-size: 1.0625rem; }
+    h1:focus, h2:focus { outline: none; }
+
+    code {
+      font-family: ui-monospace, Consolas, Menlo, monospace;
+      font-size: 0.94em;
+    }
+
+    button {
+      display: block;
+      width: 100%;
+      min-height: 52px;
+      padding: 12px 16px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--text);
+      background: var(--card);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    button:disabled { cursor: default; opacity: 1; color: var(--text); }
+
+    .primary {
+      border-color: var(--accent);
+      color: var(--on-accent);
+      background: var(--accent);
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .stack { display: grid; gap: 12px; }
+    .sub { color: var(--sub); }
+    .home { display: grid; gap: 28px; }
+
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .row span:last-child { flex: none; color: var(--sub); font-size: 0.875rem; }
+
+    .track { height: 8px; margin-top: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+    .track div { height: 100%; background: var(--accent); }
+
+    .top { display: flex; justify-content: space-between; align-items: center; color: var(--sub); }
+    .quit { width: auto; min-height: 44px; padding: 8px 0 8px 16px; border: 0; color: var(--sub); background: none; }
+
+    .question { margin: 24px 0 20px; font-size: 1.25rem; line-height: 1.6; }
+
+    .choice.right { border: 2px solid var(--ok); background: var(--ok-bg); }
+    .choice.wrong { border: 2px solid var(--ng); background: var(--ng-bg); }
+    .choice .mark { display: block; font-size: 0.875rem; font-weight: 700; }
+    .right .mark, .verdict.ok { color: var(--ok); }
+    .wrong .mark, .verdict.ng { color: var(--ng); }
+
+    .feedback { margin-top: 20px; scroll-margin-bottom: 110px; }
+    .verdict { font-size: 1.125rem; font-weight: 700; }
+
+    .bar {
+      position: fixed;
+      inset: auto 0 0;
+      padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid var(--line);
+      background: var(--bg);
+    }
+    .bar button { max-width: 520px; margin: 0 auto; }
+
+    .score { font-size: 3rem; font-weight: 700; line-height: 1.2; }
+    .missed { margin: 0; padding: 0; list-style: none; }
+    .missed li { padding: 14px 0; border-top: 1px solid var(--line); }
+    .missed p + p { margin-top: 4px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main id="app"></main>
+  <noscript>このクイズを使うには、JavaScriptを有効にしてください。</noscript>
+
+  <script>
+    // 問題を足すときは、この一覧に1件追加します。
+    // id: 重複しない名前 / c: 分野 / q: 問題 / a: 選択肢(先頭が正解。表示順は自動で混ざる) / e: 解説
+    // p: true を付けると、出題されやすくなります。
+    const QUESTIONS = [
+      // 用語
+      { id: "stage", c: "用語", q: "「ステージ(インデックス)」とは何ですか?",
+        a: ["次のコミットに入れる変更を置く場所", "GitHub上にある公開用の場所", "削除したファイルの一時保管場所"],
+        e: "`git add` で変更をステージに置き、`git commit` で記録します。" },
+      { id: "commit", c: "用語", q: "「コミット」すると、変更はどこに記録されますか?",
+        a: ["ローカルリポジトリ", "リモートリポジトリ", "ローカルとリモートの両方"],
+        e: "コミットは手元だけの記録です。GitHubに届けるには `git push` が必要です。" },
+      { id: "remote", c: "用語", q: "「リモートリポジトリ」とは何ですか?",
+        a: ["インターネット上にあるリポジトリ", "自分のパソコンにあるリポジトリ", "枝分かれさせた作業場所"],
+        e: "この教材では、GitHubに作った `my-first-site` がリモートリポジトリです。" },
+      { id: "origin", c: "用語", q: "`origin` は何を指しますか?",
+        a: ["リモートリポジトリに付けた名前", "最初に作ったコミット", "本体となるブランチ"],
+        e: "長いURLの代わりに使う、慣例の名前です。`git remote -v` で確認できます。" },
+      { id: "branch", c: "用語", q: "ブランチを使う一番の利点は何ですか?",
+        a: ["`main` を壊さずに作業できる", "ファイルの容量を減らせる", "コミットせずにGitHubへ送れる"],
+        e: "`main` はいつでも公開できる状態に保ち、作業はブランチで行います。" },
+      { id: "pr", c: "用語", q: "「プルリクエスト(PR)」とは何ですか?",
+        a: ["変更を取り込んでもらうための提案", "最新の変更を手元に取り込む操作", "不具合ややることの記録"],
+        e: "差分を確認し、相談してからマージできます。名前は似ていますが、`git pull` とは別のものです。" },
+      { id: "conflict", c: "用語", q: "「コンフリクト」はどんなときに起きますか?",
+        a: ["同じ場所が別々に変更されたとき", "同じブランチに2回pushしたとき", "コミットせずにファイルを閉じたとき"],
+        e: "故障ではありません。Gitが「どちらを残しますか?」と聞いている状態です。" },
+      { id: "head", c: "用語", q: "`HEAD` は、ふつう何を指しますか?",
+        a: ["今いるブランチの最新のコミット", "リポジトリの最初のコミット", "GitHubにあるリポジトリ"],
+        e: "コンフリクトの `<<<<<<< HEAD` も、「今いるブランチ側の内容」という意味です。" },
+      { id: "issue", c: "用語", q: "GitHubの「Issue」は何に使いますか?",
+        a: ["やることや不具合を記録する", "ファイルの変更履歴を保存する", "サイトをインターネットに公開する"],
+        e: "PRの説明に `Closes #番号` と書くと、マージしたときにIssueが自動で閉じます。" },
+      { id: "pages", c: "用語", q: "「GitHub Pages」は何をする機能ですか?",
+        a: ["HTMLをWebサイトとして公開する", "コードの間違いを自動で直す", "PRの一覧をまとめて表示する"],
+        e: "`main` に変更が入ると、数分で公開サイトも更新されます。" },
+
+      // コマンド
+      { id: "c-status", c: "コマンド", q: "今の状態を確認するコマンドはどれですか?",
+        a: ["git status", "git diff", "git log"],
+        e: "見るだけのコマンドなので、迷ったら何度実行しても安全です。" },
+      { id: "c-switch", c: "コマンド", q: "`add-photo` ブランチを新しく作り、同時に移動するコマンドは?",
+        a: ["git switch -c add-photo", "git switch add-photo", "git branch add-photo"],
+        e: "`-c` は create(作る)の意味です。`git branch` は作るだけで、移動はしません。" },
+      { id: "c-push-u", c: "コマンド", p: true, q: "新しく作った `add-photo` ブランチを、初めてGitHubに送るコマンドは?",
+        a: ["git push -u origin add-photo", "git push", "git pull origin add-photo"],
+        e: "`-u` で送り先を覚えさせます。2回目からは `git push` だけで送れます。" },
+      { id: "c-pull", c: "コマンド", q: "GitHubの最新の変更を、今いるブランチに取り込むコマンドは?",
+        a: ["git pull", "git push", "git add"],
+        e: "`pull` は受け取る、`push` は送る、と覚えましょう。" },
+      { id: "c-diff", c: "コマンド", q: "編集した内容を、`add` する前に確認するコマンドは?",
+        a: ["git diff", "git log", "git branch"],
+        e: "`-` が変更前、`+` が変更後です。`add` した後は `git diff --staged` を使います。" },
+      { id: "c-unstage", c: "コマンド", q: "`index.html` の編集は残したまま、`add` だけを取り消すコマンドは?",
+        a: ["git restore --staged index.html", "git restore index.html", "git revert HEAD"],
+        e: "`--staged` を付け忘れると、まだ `add` していない編集が消えてしまいます。" },
+      { id: "c-revert", c: "コマンド", q: "push済みのコミットを、安全に打ち消すコマンドは?",
+        a: ["git revert コミットID", "git commit --amend", "git push --force"],
+        e: "履歴を消さず、逆の変更をする新しいコミットを追加します。" },
+      { id: "c-delete", c: "コマンド", p: true, q: "マージし終えた `add-photo` ブランチを、手元から消すコマンドは?",
+        a: ["git branch -d add-photo", "git switch -c add-photo", "git restore add-photo"],
+        e: "`-d` は delete(消す)の意味です。今いるブランチは消せないので、先に `main` へ移動します。" },
+      { id: "c-merge", c: "コマンド", q: "`add-photo` の変更を、手元の `main` に取り込む手順は?",
+        a: ["`main` に移動して `git merge add-photo`", "`add-photo` に移動して `git merge main`", "`add-photo` に移動して `git push`"],
+        e: "マージは「今いるブランチ」に取り込む操作です。先に取り込み先へ移動します。" },
+      { id: "c-log", c: "コマンド", q: "コミットの履歴を、1行ずつ短く表示するコマンドは?",
+        a: ["git log --oneline", "git status", "git remote -v"],
+        e: "`--graph` も付けると、枝分かれの様子が見えます。画面が止まったら `q` で戻れます。" },
+
+      // こんなとき
+      { id: "s-nopush", c: "こんなとき", q: "コミットしたのに、GitHubのページが変わりません。何を忘れていますか?",
+        a: ["git push", "git add", "git pull"],
+        e: "コミットは手元の記録です。pushして初めてGitHubに届きます。" },
+      { id: "s-upstream", c: "こんなとき", p: true, q: "`git push` で `has no upstream branch` と出ました。原因は?",
+        a: ["ブランチの送り先が決まっていない", "GitHubに新しい変更がある", "コミットを忘れている"],
+        e: "初めて送るブランチです。`git push -u origin ブランチ名` で解決します。エラー文の中にも答えが出ています。" },
+      { id: "s-aftermerge", c: "こんなとき", p: true, q: "GitHubでPRをマージしました。手元で行う正しい順番は?",
+        a: ["`main` に戻る → pull → ブランチを消す", "pull → コミット → `main` に戻る", "ブランチを消す → コミット → push"],
+        e: "「戻る → 受け取る → 片付ける」です。マージはGitHub上で記録済みなので、コミットは不要です。" },
+      { id: "s-whyswitch", c: "こんなとき", p: true, q: "PRのマージ後、`pull` の前に `main` へ戻るのはなぜですか?",
+        a: ["`pull` は今いるブランチに取り込むから", "`main` 以外ではpullできないから", "`main` に戻るとブランチが消えるから"],
+        e: "作業ブランチにいたままpullしても、手元の `main` は新しくなりません。" },
+      { id: "s-before", c: "こんなとき", q: "新しい作業を始めます。ブランチを作る前に、`main` ですることは?",
+        a: ["git pull", "git push", "git merge"],
+        e: "最新の状態から枝分かれさせると、コンフリクトを減らせます。" },
+      { id: "s-crlf", c: "こんなとき", q: "`git add` で `LF will be replaced by CRLF` と出ました。どうしますか?",
+        a: ["そのまま次へ進む", "`git restore` で元に戻す", "ファイルを作り直す"],
+        e: "改行の形式についてのお知らせで、`add` は成功しています。対処が必要なのは `error` や `fatal` です。" },
+      { id: "s-rejected", c: "こんなとき", q: "`git push` が `rejected` になり、`fetch first` と出ました。まず何をしますか?",
+        a: ["`git pull` してからpushし直す", "`git push --force` で押し切る", "リポジトリを作り直す"],
+        e: "GitHub側に、手元にない変更があります。`--force` は他の変更を消すおそれがあります。" },
+      { id: "s-resolve", c: "こんなとき", q: "コンフリクトしたファイルを、残したい形に直して保存しました。次にすることは?",
+        a: ["`add` してコミットする", "`git merge --abort` を実行する", "ブランチを作り直す"],
+        e: "`add` で「解決した」と伝えます。`<<<<<<<`、`=======`、`>>>>>>>` の消し忘れにも注意しましょう。" },
+      { id: "s-abort", c: "こんなとき", q: "コンフリクトの途中で分からなくなりました。マージ前に戻すコマンドは?",
+        a: ["git merge --abort", "git revert HEAD", "git branch -d main"],
+        e: "コミットする前なら、マージを始める前の状態に戻れます。" },
+      { id: "s-vanish", c: "こんなとき", q: "ブランチでコミットして `main` に戻ると、変更が消えて見えます。なぜですか?",
+        a: ["変更はブランチ側に保存されているから", "移動すると変更が削除されるから", "pushしていないから"],
+        e: "ブランチに移動すればまた見えます。`main` にマージすると、`main` にも現れます。" },
+      { id: "s-editor", c: "こんなとき", q: "`-m` を付けずにコミットしたら、VS Codeが開きました。どうすれば完了しますか?",
+        a: ["メッセージを書いて保存し、タブを閉じる", "ターミナルを閉じて開き直す", "何も書かずにタブを閉じる"],
+        e: "タブが閉じられるまでGitは待っています。何も書かずに閉じると、コミットは中止されます。" },
+      { id: "s-secret", c: "こんなとき", q: "パスワードを公開リポジトリにpushしてしまいました。最初にすることは?",
+        a: ["パスワードを無効にして作り直す", "ファイルを消してpushする", "リポジトリの名前を変える"],
+        e: "ファイルを消しても履歴に残ります。まず、見られても困らない状態にします。" }
+    ];
+
+    const CATEGORIES = ["用語", "コマンド", "こんなとき"];
+    const ROUND = 10;
+    const STORE_KEY = "git-quiz-v1";
+    const app = document.getElementById("app");
+
+    // 成績: { 問題のid: "o"(最後に正解) または "x"(最後に不正解) }
+    let record = {};
+    try { record = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { record = {}; }
+
+    function save() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(record)); } catch { /* 保存できなくても続ける */ }
+    }
+
+    function shuffle(list) {
+      const out = [...list];
+      for (let i = out.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [out[i], out[j]] = [out[j], out[i]];
+      }
+      return out;
+    }
+
+    // `...` で囲んだ部分と、git で始まる選択肢をコードとして表示する
+    function rich(text) {
+      const source = /^git /.test(text) ? "`" + text + "`" : text;
+      return source.split("`").map((part, i) => i % 2 ? el("code", {}, part) : part);
+    }
+
+    function el(tag, props, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children.flat());
+      return node;
+    }
+
+    function show(...nodes) {
+      app.replaceChildren(...nodes);
+      window.scrollTo(0, 0);
+      app.querySelector("[tabindex='-1']")?.focus({ preventScroll: true });
+    }
+
+    function pickRound() {
+      const weight = (q) => Math.random()
+        + (record[q.id] === "x" ? 1.5 : 0)
+        + (record[q.id] ? 0 : 0.8)
+        + (q.p ? 0.5 : 0);
+      return QUESTIONS.map((q) => [weight(q), q])
+        .sort((a, b) => b[0] - a[0])
+        .slice(0, ROUND)
+        .map(([, q]) => q);
+    }
+
+    function home() {
+      const learned = (list) => list.filter((q) => record[q.id] === "o").length;
+      const missed = QUESTIONS.filter((q) => record[q.id] === "x");
+      const done = learned(QUESTIONS);
+      const bar = el("div");
+      bar.style.width = `${done / QUESTIONS.length * 100}%`;
+
+      const main = el("div", { className: "stack" },
+        el("button", { className: "primary", onclick: () => start(pickRound()) }, `${ROUND}問はじめる`));
+      if (missed.length) {
+        main.append(el("button", { onclick: () => start(missed) },
+          el("span", { className: "row" }, el("span", {}, "間違えた問題だけ"), el("span", {}, `${missed.length}問`))));
+      }
+
+      show(el("div", { className: "home" },
+        el("div", {},
+          el("h1", { tabIndex: -1 }, "Gitクイズ"),
+          el("p", { className: "sub" }, "間違えた問題と、まだ解いていない問題が出やすくなります。")),
+        el("div", {},
+          el("p", {}, `正解できた問題 ${done} / ${QUESTIONS.length}`),
+          el("div", { className: "track" }, bar)),
+        main,
+        el("div", { className: "stack" },
+          el("h2", {}, "分野を選ぶ"),
+          CATEGORIES.map((c) => {
+            const list = QUESTIONS.filter((q) => q.c === c);
+            return el("button", { onclick: () => start(list) },
+              el("span", { className: "row" }, el("span", {}, c), el("span", {}, `${learned(list)} / ${list.length}`)));
+          }))));
+    }
+
+    function start(list) {
+      ask(shuffle(list), 0, []);
+    }
+
+    function ask(list, index, missed) {
+      const item = list[index];
+      const feedback = el("div", { className: "feedback" });
+      feedback.setAttribute("aria-live", "polite");
+
+      const buttons = shuffle(item.a).map((text) => {
+        const button = el("button", { className: "choice" }, rich(text));
+        button.onclick = () => answer(button, text);
+        button.dataset.right = text === item.a[0];
+        return button;
+      });
+
+      function answer(chosen, text) {
+        const ok = text === item.a[0];
+        record[item.id] = ok ? "o" : "x";
+        save();
+        if (!ok) missed.push(item);
+
+        for (const button of buttons) {
+          button.disabled = true;
+          if (button.dataset.right === "true") {
+            button.classList.add("right");
+            button.prepend(el("span", { className: "mark" }, "○ 正解"));
+          } else if (button === chosen) {
+            button.classList.add("wrong");
+            button.prepend(el("span", { className: "mark" }, "× あなたの答え"));
+          }
+        }
+
+        feedback.append(
+          el("p", { className: `verdict ${ok ? "ok" : "ng"}` }, ok ? "正解です" : "おしい!"),
+          el("p", {}, rich(item.e)));
+
+        const last = index + 1 === list.length;
+        const next = el("button", {
+          className: "primary",
+          onclick: () => last ? result(list, missed) : ask(list, index + 1, missed)
+        }, last ? "結果を見る" : "次の問題へ");
+        app.append(el("div", { className: "bar" }, next));
+        next.focus({ preventScroll: true });
+        feedback.scrollIntoView({ block: "nearest" });
+      }
+
+      show(
+        el("div", { className: "top" },
+          el("span", {}, `${item.c} ${index + 1} / ${list.length}`),
+          el("button", { className: "quit", onclick: home }, "やめる")),
+        el("h1", { className: "question", tabIndex: -1 }, rich(item.q)),
+        el("div", { className: "stack" }, buttons),
+        feedback);
+    }
+
+    function result(list, missed) {
+      const right = list.length - missed.length;
+      const actions = el("div", { className: "stack" });
+      if (missed.length) {
+        actions.append(el("button", { className: "primary", onclick: () => start(missed) }, `間違えた${missed.length}問をやり直す`));
+      }
+      actions.append(el("button", { className: missed.length ? "" : "primary", onclick: home }, "最初の画面へ"));
+
+      show(el("div", { className: "home" },
+        el("div", {},
+          el("h1", { tabIndex: -1 }, "結果"),
+          el("p", { className: "score" }, `${right} / ${list.length}`),
+          el("p", {}, missed.length ? "間違えた問題は、次回から出やすくなります。" : "全問正解です。")),
+        actions,
+        missed.length
+          ? el("div", {},
+              el("h2", {}, "間違えた問題と正解"),
+              el("ul", { className: "missed" }, missed.map((q) =>
+                el("li", {}, el("p", {}, rich(q.q)), el("p", {}, rich(q.a[0]))))))
+          : ""));
+    }
+
+    home();
+  </script>
+</body>
+</html>
