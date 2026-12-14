@@ -1,0 +1,17 @@
+name: クイズのチェック
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check-quiz:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ファイルを取得
+        uses: actions/checkout@v7
+      - name: クイズを検査
+        run: node scripts/check-quiz.js quiz.html
