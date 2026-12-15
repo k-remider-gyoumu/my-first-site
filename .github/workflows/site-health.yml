@@ -1,0 +1,42 @@
+name: サイトの死活監視
+
+on:
+  workflow_dispatch:
+    inputs:
+      page:
+        description: 確認するページ
+        type: choice
+        options:
+          - index.html
+          - quiz.html
+        default: index.html
+  schedule:
+    - cron: "15 9 * * 1-5"
+      timezone: Asia/Tokyo
+
+permissions: {}
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+      PAGE: ${{ inputs.page || 'index.html' }}
+    steps:
+      - name: ページの応答を確認
+        run: |
+          url="${SITE_URL}${PAGE}"
+          echo "確認するURL: $url"
+          status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$url")
+          echo "HTTPステータス: $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::$url が $status を返しました"
+            exit 1
+          fi
+      - name: シークレットの扱いを確かめる
+        env:
+          DEMO_TOKEN: ${{ secrets.DEMO_TOKEN }}
+        run: |
+          echo "トークン: $DEMO_TOKEN"
+          echo "文字数: ${#DEMO_TOKEN}"
